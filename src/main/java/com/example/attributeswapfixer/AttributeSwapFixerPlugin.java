@@ -5,8 +5,11 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -16,18 +19,21 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
@@ -41,6 +47,10 @@ public class AttributeSwapFixerPlugin extends JavaPlugin implements Listener {
     private static final double FIXED_BASE_ATTACK_DAMAGE = 6.0;
     private static final double SWAP_ATTACK_SPEED_BOOST = 1000.0;
     private static final long SWAP_WINDOW_TICKS = 20L;
+
+    // Wind-charge style launch tuning (works on ground and mid-air, no cooldown)
+    private static final double WIND_LAUNCH_UPWARD_VELOCITY = 1.05;
+    private static final double WIND_LAUNCH_FORWARD_VELOCITY = 0.35;
 
     private final Map<UUID, BukkitTask> pendingBoostClearTasks = new HashMap<>();
 
@@ -174,12 +184,46 @@ public class AttributeSwapFixerPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        ItemStack item = event.getItem();
-        if (isGravityMace(item)) {
-            enforceFixedMeta(item);
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
         }
+
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+
+        ItemStack item = event.getItem();
+        if (!isGravityMace(item)) {
+            return;
+        }
+
+        enforceFixedMeta(item);
+        launchLikeWindCharge(event.getPlayer());
+    }
+
+    private void launchLikeWindCharge(Player player) {
+        Vector horizontalLook = player.getLocation().getDirection().setY(0.0);
+        if (horizontalLook.lengthSquared() > 0.0001) {
+            horizontalLook.normalize().multiply(WIND_LAUNCH_FORWARD_VELOCITY);
+        } else {
+            horizontalLook = new Vector(0.0, 0.0, 0.0);
+        }
+
+        Vector launchVelocity = new Vector(
+                horizontalLook.getX(),
+                WIND_LAUNCH_UPWARD_VELOCITY,
+                horizontalLook.getZ()
+        );
+
+        player.setVelocity(launchVelocity);
+        player.setFallDistance(0.0f);
+
+        Location loc = player.getLocation();
+        player.getWorld().spawnParticle(Particle.GUST, loc, 8, 0.25, 0.15, 0.25, 0.02);
+        player.getWorld().playSound(loc, Sound.ENTITY_WIND_CHARGE_THROW, 1.0f, 1.0f);
     }
 
     @EventHandler(ignoreCancelled = true)

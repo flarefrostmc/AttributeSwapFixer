@@ -63,9 +63,7 @@
                     <outjar>${project.build.finalName}-obf.jar</outjar>
                     <outputDirectory>${project.build.directory}</outputDirectory>
                     <proguardInclude>${project.basedir}/proguard.cfg</proguardInclude>
-                    <libs>
-                        <lib>${java.home}/jmods/java.base.jmod</lib>
-                    </libs>
+
                 </configuration>
             </plugin>
         </plugins>

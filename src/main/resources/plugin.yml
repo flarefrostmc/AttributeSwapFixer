@@ -1,0 +1,9 @@
+name: AttributeSwapFixer
+version: 1.0
+main: com.example.attributeswapfixer.AttributeSwapFixerPlugin
+api-version: "26.3"
+commands:
+  gravitymace:
+    description: Gives a fixed Gravity mace
+    usage: /gravitymace
+    permission: attributeswapfixer.admin
